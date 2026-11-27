@@ -112,6 +112,7 @@ app.use(express.json({ limit: '2kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { extensions: [] }));
 
 // rate limit for /api/join: 5 per IP per minute
+const JOIN_LIMIT = parseInt(process.env.JOIN_LIMIT, 10) || 5;
 const joinHits = new Map();
 setInterval(() => {
   const cutoff = Date.now() - 60000;
@@ -123,7 +124,7 @@ setInterval(() => {
 function joinLimiter(req, res, next) {
   const now = Date.now();
   const arr = (joinHits.get(req.ip) || []).filter((t) => t > now - 60000);
-  if (arr.length >= 5) return res.status(429).json({ error: 'Too many attempts, wait a minute.' });
+  if (arr.length >= JOIN_LIMIT) return res.status(429).json({ error: 'Too many attempts, wait a minute.' });
   arr.push(now);
   joinHits.set(req.ip, arr);
   next();
@@ -211,6 +212,7 @@ app.post('/api/admin/fill', adminAuth, (req, res) => {
 
 app.post('/api/admin/reset', adminAuth, (req, res) => {
   resetState();
+  joinHits.clear();
   res.json({ ok: true });
 });
 

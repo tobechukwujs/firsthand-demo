@@ -14,7 +14,7 @@
 <script>
 (function(){
   var KEY='fh_member', view=document.getElementById('view');
-  var state=null, memberId=null, busy=false, errMsg='', lastVersion=-1, lastKey='';
+  var state=null, memberId=null, busy=false, errMsg='', lastKey='', typed='', hadFocus=false;
   try{memberId=localStorage.getItem(KEY)}catch(e){}
 
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -22,6 +22,7 @@
   function render(){
     var key=JSON.stringify([state&&state.version,memberId,busy,errMsg]);
     if(key===lastKey)return; lastKey=key;
+    var prev=document.getElementById('nm'); if(prev){typed=prev.value;hadFocus=document.activeElement===prev}
     view.textContent='';
     if(!state){view.appendChild(el('p',null,'Loading…'));return}
     var me=memberId&&state.members.filter(function(m){return m.id===memberId})[0];
@@ -45,12 +46,13 @@
     } else {
       card.appendChild(el('p',null,'Join a 10-seat savings circle for '+state.name+'.'));
       var inp=el('input'); inp.type='text'; inp.maxLength=20; inp.placeholder='Your first name'; inp.id='nm';
-      inp.autocomplete='given-name'; card.appendChild(inp);
+      inp.autocomplete='given-name'; inp.value=typed; card.appendChild(inp);
       var jb=el('button','btn','Join the circle'); jb.style.marginTop='12px'; jb.disabled=busy;
       jb.onclick=function(){join(inp.value)}; card.appendChild(jb);
     }
     if(errMsg) card.appendChild(el('div','err',errMsg));
     view.appendChild(card);
+    var ni=document.getElementById('nm'); if(ni&&hadFocus)ni.focus();
   }
 
   function api(path,body){
