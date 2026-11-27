@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FirstHand · Live circle</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="dark screen">
+<div class="stage">
+  <div class="left">
+    <h1 id="title">Akoka Tailors Circle 1</h1>
+    <div class="qr"><img src="/api/qr" alt="QR code to join"></div>
+    <div class="scan">Scan to join</div>
+    <div class="joinurl" id="url"></div>
+  </div>
+  <div class="centre">
+    <svg class="ring" id="ring" viewBox="0 0 600 600" role="img" aria-label="Savings circle seats"></svg>
+    <div class="prog">
+      <div class="t"><span id="paidtxt">0 of 10 paid</span><span id="raised">₦0 raised</span></div>
+      <div class="bar"><i id="fill" style="width:0"></i></div>
+    </div>
+    <div class="funded" id="funded"></div>
+  </div>
+</div>
+<div id="banner"></div>
+<div class="demo-label">Demo mode · simulated payments</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg', ring=document.getElementById('ring');
+  var seats=[], prevState={}, last=-1;
+  document.getElementById('url').textContent=location.origin+'/join';
+  fetch('/api/config').then(function(r){return r.json()}).then(function(c){document.getElementById('url').textContent=c.joinUrl.replace(/^https?:\/\//,'')}).catch(function(){});
+
+  function mk(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+  for(var i=0;i<10;i++){
+    var a=-Math.PI/2+i*2*Math.PI/10, x=300+215*Math.cos(a), y=300+215*Math.sin(a);
+    var g=mk('g',{'class':'seat'},ring);
+    mk('circle',{cx:x,cy:y,r:52},g);
+    var n=mk('text',{x:x,y:y-8,'class':'num'},g); n.textContent=String(i+1);
+    var t=mk('text',{x:x,y:y+22,'class':'nm'},g);
+    seats.push({g:g,t:t});
+  }
+  var c=mk('text',{x:300,y:290,'text-anchor':'middle',fill:'#E9A23B','font-size':'34','font-weight':'800'},ring); c.textContent='FirstHand';
+  var c2=mk('text',{x:300,y:325,'text-anchor':'middle',fill:'#F7F2E8','font-size':'20'},ring); c2.textContent='Nobody waits';
+
+  function naira(n){return '₦'+n.toLocaleString('en-NG')}
+
+  function render(s){
+    document.getElementById('title').textContent=s.name;
+    var bySeat={}; s.members.forEach(function(m){bySeat[m.seat]=m});
+    var paid=0;
+    seats.forEach(function(st,i){
+      var m=bySeat[i+1], cls='seat'+(m?(m.paid?' paid':' joined'):'');
+      var key=m?(m.paid?'paid':'joined'):'empty';
+      if(m&&m.paid)paid++;
+      st.t.textContent=m?m.name:'';
+      if(prevState[i]!==undefined&&prevState[i]!==key) cls+=' pop';
+      prevState[i]=key;
+      st.g.setAttribute('class',cls);
+    });
+    document.getElementById('paidtxt').textContent=paid+' of '+s.seatCount+' paid';
+    document.getElementById('raised').textContent=naira(paid*100)+' raised';
+    document.getElementById('fill').style.width=(paid/s.seatCount*100)+'%';
+    document.getElementById('funded').textContent=s.status==='FUNDED'?'Circle funded! Sending bulk order…':'';
+    var b=document.getElementById('banner'); b.textContent='';
+    if(s.status==='ORDER_SENT'&&s.order){
+      var d=document.createElement('div'); d.className='banner';
+      d.textContent='Bulk order sent · '+s.order.qty+' industrial sewing machines · '+naira(s.order.amount)+' → '+s.order.dealer;
+      var sm=document.createElement('small'); sm.textContent='Every member gets their machine at once. Nobody waits.'; d.appendChild(sm);
+      b.appendChild(d);
+    }
+  }
+  function poll(){
+    fetch('/api/circle',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+      if(s.version!==last){last=s.version;render(s)}
+    }).catch(function(){});
+  }
+  poll(); setInterval(poll,1000);
+})();
+</script>
+</body></html>

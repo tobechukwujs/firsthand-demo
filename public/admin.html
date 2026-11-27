@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FirstHand · Admin</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="light">
+<div class="wrap">
+  <h1>Admin</h1>
+  <p id="st">Loading…</p>
+  <div class="card" style="display:grid;gap:12px">
+    <button class="btn" data-a="/api/admin/seed?n=6">Seed 6</button>
+    <button class="btn" data-a="/api/admin/fill">Fill</button>
+    <button class="btn secondary" data-a="/api/admin/reset">Reset</button>
+  </div>
+  <div class="err" id="msg"></div>
+</div>
+<div class="demo-label">Demo mode · simulated payments</div>
+<script>
+(function(){
+  var token=new URLSearchParams(location.search).get('token')||'';
+  var msg=document.getElementById('msg');
+  function status(){
+    fetch('/api/circle',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+      var p=s.members.filter(function(m){return m.paid}).length;
+      document.getElementById('st').textContent=s.status+' · '+s.members.length+' joined · '+p+' paid';
+    }).catch(function(){});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-a]'),function(b){
+    b.onclick=function(){
+      b.disabled=true; msg.textContent='';
+      fetch(b.getAttribute('data-a'),{method:'POST',headers:{'x-admin-token':token}}).then(function(r){
+        if(r.status===401)msg.textContent='Wrong or missing token (?token=…)';
+        else if(!r.ok)msg.textContent='Failed ('+r.status+')';
+        status();
+      }).catch(function(){msg.textContent='No connection'}).then(function(){b.disabled=false});
+    };
+  });
+  status(); setInterval(status,1500);
+})();
+</script>
+</body></html>

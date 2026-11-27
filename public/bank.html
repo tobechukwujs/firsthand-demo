@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FirstHand · Lender dashboard</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="light">
+<div class="bankwrap">
+  <div class="bankhead"><h1 id="title">Akoka Tailors Circle 1</h1><span class="pill" id="status">OPEN</span></div>
+  <div class="stats">
+    <div class="stat"><b>10</b><span>Machines</span></div>
+    <div class="stat"><b>₦4,000,000</b><span>Total</span></div>
+    <div class="stat"><b>₦400,000</b><span>Down payments (10%)</span></div>
+    <div class="stat"><b>₦3,600,000</b><span>Financed (Murabaha)</span></div>
+  </div>
+  <div id="order"></div>
+  <div class="cols">
+    <table>
+      <thead><tr><th>Seat</th><th>Member</th><th>Joined</th><th>Paid</th><th>Ref</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="card"><b>Live events</b><ul class="feed" id="feed"></ul></div>
+  </div>
+</div>
+<div class="demo-label">Demo mode · simulated payments</div>
+<script>
+(function(){
+  var last=-1;
+  function td(tr,t){var c=document.createElement('td');c.textContent=t;tr.appendChild(c);return c}
+  function tm(iso){return iso?new Date(iso).toLocaleTimeString('en-GB'):''}
+  function naira(n){return '₦'+n.toLocaleString('en-NG')}
+  function render(s){
+    document.getElementById('title').textContent=s.name;
+    var p=document.getElementById('status'); p.textContent=s.status.replace('_',' '); p.className='pill '+s.status;
+    var by={}; s.members.forEach(function(m){by[m.seat]=m});
+    var body=document.getElementById('rows'); body.textContent='';
+    for(var i=1;i<=s.seatCount;i++){
+      var m=by[i], tr=document.createElement('tr');
+      td(tr,String(i)); td(tr,m?m.name:'—'); td(tr,m?tm(m.joinedAt):''); td(tr,m?(m.paid?'₦'+m.amount:'—'):'');
+      td(tr,m&&m.ref?m.ref:''); td(tr,m?(m.paid?'Paid':'Joined'):'Empty');
+      body.appendChild(tr);
+    }
+    var f=document.getElementById('feed'); f.textContent='';
+    s.events.forEach(function(e){var li=document.createElement('li');var t=document.createElement('time');t.textContent=tm(e.time);li.appendChild(t);li.appendChild(document.createTextNode(e.text));f.appendChild(li)});
+    var o=document.getElementById('order'); o.textContent='';
+    if(s.order){
+      var c=document.createElement('div'); c.className='card order';
+      var h=document.createElement('b'); h.textContent='Purchase order '+s.order.id; c.appendChild(h);
+      [['Dealer',s.order.dealer],['Quantity',s.order.qty+' machines'],['Amount',naira(s.order.amount)],['Settlement','Paid to dealer directly']].forEach(function(r){
+        var d=document.createElement('div'); d.textContent=r[0]+': '+r[1]; c.appendChild(d)});
+      o.appendChild(c);
+    }
+  }
+  function poll(){
+    fetch('/api/circle',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+      if(s.version!==last){last=s.version;render(s)}
+    }).catch(function(){});
+  }
+  poll(); setInterval(poll,1000);
+})();
+</script>
+</body></html>

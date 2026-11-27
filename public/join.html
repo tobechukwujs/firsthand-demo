@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join the circle · FirstHand</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="light">
+<div class="wrap">
+  <h1>FirstHand</h1>
+  <p id="sub">In ajo, someone always collects last. On FirstHand, nobody waits.</p>
+  <div id="view"></div>
+</div>
+<div class="demo-label">Demo mode · simulated payments</div>
+<script>
+(function(){
+  var KEY='fh_member', view=document.getElementById('view');
+  var state=null, memberId=null, busy=false, errMsg='', lastVersion=-1, lastKey='';
+  try{memberId=localStorage.getItem(KEY)}catch(e){}
+
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+  function render(){
+    var key=JSON.stringify([state&&state.version,memberId,busy,errMsg]);
+    if(key===lastKey)return; lastKey=key;
+    view.textContent='';
+    if(!state){view.appendChild(el('p',null,'Loading…'));return}
+    var me=memberId&&state.members.filter(function(m){return m.id===memberId})[0];
+    if(memberId&&!me){ try{localStorage.removeItem(KEY)}catch(e){} memberId=null; }
+    var paid=state.members.filter(function(m){return m.paid}).length;
+    var card=el('div','card');
+    if(me){
+      card.appendChild(el('div','big',"You're in seat "+me.seat));
+      if(!me.paid){
+        var b=el('button','btn','Contribute ₦100'); b.disabled=busy;
+        b.onclick=contribute; card.appendChild(b);
+      } else {
+        card.appendChild(el('div','big','Paid ✓'));
+        card.appendChild(el('p',null,'Ref '+me.ref));
+      }
+      var t=el('p',null,paid+' of '+state.seatCount+' paid'); card.appendChild(t);
+      var bar=el('div','bar'),i=el('i'); i.style.width=(paid/state.seatCount*100)+'%'; bar.appendChild(i); card.appendChild(bar);
+      if(state.status==='ORDER_SENT') card.appendChild(el('p',null,'Bulk order sent. Every member gets their machine at once.'));
+    } else if(state.status!=='OPEN'||state.members.length>=state.seatCount){
+      card.appendChild(el('div','big','This circle is full, thanks for watching!'));
+    } else {
+      card.appendChild(el('p',null,'Join a 10-seat savings circle for '+state.name+'.'));
+      var inp=el('input'); inp.type='text'; inp.maxLength=20; inp.placeholder='Your first name'; inp.id='nm';
+      inp.autocomplete='given-name'; card.appendChild(inp);
+      var jb=el('button','btn','Join the circle'); jb.style.marginTop='12px'; jb.disabled=busy;
+      jb.onclick=function(){join(inp.value)}; card.appendChild(jb);
+    }
+    if(errMsg) card.appendChild(el('div','err',errMsg));
+    view.appendChild(card);
+  }
+
+  function api(path,body){
+    return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})})
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,status:r.status,j:j}})});
+  }
+  function join(name){
+    if(busy)return; busy=true; errMsg=''; render();
+    api('/api/join',{name:name}).then(function(r){
+      busy=false;
+      if(r.ok){memberId=r.j.memberId;try{localStorage.setItem(KEY,memberId)}catch(e){}}
+      else errMsg=r.j.error||'Something went wrong.';
+      return poll(true);
+    }).catch(function(){busy=false;errMsg='No connection. Try again.';render()});
+  }
+  function contribute(){
+    if(busy)return; busy=true; errMsg=''; render();
+    api('/api/contribute',{memberId:memberId}).then(function(r){
+      busy=false; if(!r.ok)errMsg=r.j.error||'Something went wrong.'; return poll(true);
+    }).catch(function(){busy=false;errMsg='No connection. Try again.';render()});
+  }
+  function poll(force){
+    return fetch('/api/circle',{cache:'no-store'}).then(function(r){return r.json()}).then(function(s){
+      if(force||!state||s.version!==state.version){state=s;}
+      render();
+    }).catch(function(){});
+  }
+  poll(true); setInterval(poll,1000);
+})();
+</script>
+</body></html>
